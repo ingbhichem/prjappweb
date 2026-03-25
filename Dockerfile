@@ -1,19 +1,11 @@
-# Utilisez l'image adaptée à votre projet (Node.js, Python, PHP...)
-FROM node:18-alpine
+# Utiliser l'image officielle WordPress
+FROM wordpress:latest
 
-WORKDIR /app
+# Copier un fichier php.ini personnalisé si besoin (optionnel)
+# COPY php.ini /usr/local/etc/php/conf.d/
 
-# Copier les fichiers de dépendances
-COPY package*.json ./
+# Le port par défaut de WordPress est 80
+EXPOSE 80
 
-# Installer les dépendances
-RUN npm install
-
-# Copier le reste du code
-COPY . .
-
-# Exposer le port (Render utilise souvent 10000)
-EXPOSE 10000
-
-# Commande de démarrage
-CMD ["npm", "start"]
+# WordPress utilisera les variables d'environnement suivantes :
+# WORDPRESS_DB_HOST, WORDPRESS_DB_USER, WORDPRESS_DB_PASSWORD, WORDPRESS_DB_NAME
