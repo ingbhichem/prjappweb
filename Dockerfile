@@ -1,18 +1,18 @@
-# Exemple : Image de base à adapter
-FROM node:18-alpine  # Remplacez par python:3.11-slim ou php:8.2-apache selon votre projet
+# Utilisez l'image adaptée à votre projet (Node.js, Python, PHP...)
+FROM node:18-alpine
 
 WORKDIR /app
 
-# Copier les fichiers de dépendances (package.json, requirements.txt, etc.)
+# Copier les fichiers de dépendances
 COPY package*.json ./
 
 # Installer les dépendances
 RUN npm install
 
-# Copier tout le reste du code
+# Copier le reste du code
 COPY . .
 
-# Exposer le port (souvent 10000 sur Render)
+# Exposer le port (Render utilise souvent 10000)
 EXPOSE 10000
 
 # Commande de démarrage
