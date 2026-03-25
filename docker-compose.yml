@@ -1,0 +1,174 @@
+version: "3.8"
+services:
+  wordpress:
+    image: wordpress:latest
+    restart: always
+    ports:
+      - "80:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wpuser
+      WORDPRESS_DB_PASSWORD: MotDePasseSecret123
+      WORDPRESS_DB_NAME: wordpress
+    depends_on:
+      - db
+
+  db:
+    image: mariadb:10.6
+    restart: always
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wpuser
+      MYSQL_PASSWORD: MotDePasseSecret123
+      MYSQL_ROOT_PASSWORD: RootSecret456
+    volumes:
+      - db_data:/var/lib/mysql
+
+volumes:
+  db_data:
+```
+
+5. Cliquer **"Commit new file"** → le fichier est sauvegardé dans GitHub
+
+**Étape 1.3 — Créer un compte Render.com**
+
+1. Aller sur `render.com` → cliquer **"Get Started for Free"**
+2. Choisir **"Sign up with GitHub"** → autoriser Render à accéder à tes dépôts
+3. Ton compte Render est lié à GitHub
+
+**Étape 1.4 — Déployer le projet sur Render**
+
+1. Dans le tableau de bord Render → cliquer **"New +"** → **"Web Service"**
+2. Sélectionner ton dépôt `mon-site-web`
+3. Render détecte automatiquement le `docker-compose.yml`
+4. Configurer le service :
+   - **Name** : `mon-site-web`
+   - **Region** : `Oregon (US West)` ou `Ohio (US East)`
+   - **Branch** : `main`
+   - **Runtime** : Docker
+   - **Plan** : **Free**
+5. Cliquer **"Create Web Service"**
+6. Render commence le déploiement — attendre 3-5 minutes
+7. Une fois terminé, Render affiche une URL publique du type `https://mon-site-web.onrender.com`
+
+**Étape 1.5 — Vérifier que WordPress fonctionne**
+
+1. Cliquer sur l'URL fournie par Render
+2. L'assistant d'installation WordPress s'affiche
+3. Choisir la langue → **"Continuer"**
+4. Remplir :
+   - Titre du site
+   - Nom d'utilisateur admin
+   - Mot de passe fort (noter quelque part)
+   - Email admin
+5. Cliquer **"Installer WordPress"**
+6. Se connecter à `https://mon-site-web.onrender.com/wp-admin`
+
+---
+
+## Phase 2 — Créer les utilisateurs avec attributs personnalisés
+
+**Étape 2.1 — Installer le plugin Advanced Custom Fields**
+
+1. Dans le tableau de bord WP → **Extensions → Ajouter**
+2. Rechercher **"Advanced Custom Fields"** (ACF, par WP Engine)
+3. **Installer** → **Activer**
+
+**Étape 2.2 — Créer les attributs personnalisés**
+
+1. Dans le menu WP → **ACF → Field Groups → Add New**
+2. Nommer le groupe **"Informations utilisateur"**
+3. Cliquer **"Add Field"** → configurer le premier champ :
+   - Field Label : `Département`
+   - Field Name : `departement`
+   - Field Type : **Text**
+4. Cliquer **"Add Field"** → ajouter le deuxième :
+   - Field Label : `Rôle métier`
+   - Field Name : `role_metier`
+   - Field Type : **Text**
+5. Sous **"Location Rules"**, choisir :
+   - Show this field group if : **User Form** → **All**
+6. Cliquer **"Publish"**
+
+**Étape 2.3 — Créer les comptes utilisateurs non-admin**
+
+1. WP → **Utilisateurs → Ajouter**
+2. Remplir :
+   - Nom d'utilisateur : `employe1`
+   - Email : `employe1@monsite.com`
+   - Mot de passe : générer un mot de passe fort
+   - Rôle : **Éditeur** (jamais Administrateur)
+3. Descendre vers les champs ACF :
+   - Département : `Ressources Humaines`
+   - Rôle métier : `Analyste RH`
+4. Cliquer **"Ajouter un utilisateur"**
+5. Répéter pour créer un deuxième utilisateur avec un département différent (ex. `Informatique`, `Développeur`)
+
+---
+
+## Phase 3 — Configurer Cloudflare (WAF + DDoS + Géo + SSL)
+
+**Étape 3.1 — Obtenir un domaine gratuit avec DuckDNS**
+
+1. Aller sur `duckdns.org`
+2. Se connecter avec Google ou GitHub
+3. Dans le champ **"sub domain"**, entrer un nom (ex. `monprojet`) → cliquer **"add domain"**
+4. Dans le champ **"current ip"**, entrer l'adresse IP de ton service Render
+   - Pour trouver l'IP de Render : dans le terminal ou sur `nslookup mon-site-web.onrender.com` en ligne
+   - Ou utiliser `whatismyipaddress.com/dns-lookup` avec l'URL Render
+5. Cliquer **"update ip"** → ton domaine `monprojet.duckdns.org` pointe vers Render
+
+**Étape 3.2 — Ajouter le domaine dans Cloudflare**
+
+1. Créer un compte sur `cloudflare.com`
+2. Cliquer **"Add a Site"** → entrer `monprojet.duckdns.org`
+3. Choisir le plan **Free** → **"Continue"**
+4. Cloudflare scanne les DNS → **"Continue"**
+5. Cloudflare donne deux nameservers, par exemple :
+   - `aiden.ns.cloudflare.com`
+   - `vera.ns.cloudflare.com`
+6. Retourner sur DuckDNS → il n'est pas possible de changer les nameservers sur DuckDNS
+
+> **Note importante :** DuckDNS ne permet pas de changer les nameservers. À la place, utiliser Cloudflare en mode **proxy** via un enregistrement CNAME pointant vers ton URL Render. Dans Cloudflare → DNS → Add Record :
+> - Type : `CNAME`
+> - Name : `@`
+> - Target : `mon-site-web.onrender.com`
+> - Proxy : **Activé (orange)**
+
+**Étape 3.3 — Activer SSL**
+
+1. Cloudflare → **SSL/TLS** → choisir le mode **"Full"**
+2. Onglet **Edge Certificates** → activer **"Always Use HTTPS"**
+3. Activer **"HSTS"** → cocher Enable, Max Age 6 months
+
+**Étape 3.4 — Configurer le WAF**
+
+1. Cloudflare → **Security → WAF**
+2. Sous **Managed Rules** → activer **"Cloudflare Free Managed Ruleset"**
+3. **Custom Rules → Create Rule** — Règle 1 (bloquer scanners) :
+   - Nom : `Bloquer outils de scan`
+   - Expression :
+```
+     (http.user_agent contains "sqlmap") or
+     (http.user_agent contains "nikto") or
+     (http.user_agent contains "masscan") or
+     (http.user_agent contains "nmap")
+```
+   - Action : **Block** → **Deploy**
+
+4. **Create Rule** — Règle 2 (bloquer accès admin hors Canada) :
+   - Nom : `Proteger wp-admin`
+   - Expression :
+```
+     (http.request.uri.path contains "/wp-admin") and
+     (not ip.geoip.country in {"CA"})
+```
+   - Action : **Block** → **Deploy**
+
+**Étape 3.5 — Géo-blocage Canada uniquement**
+
+1. Security → WAF → **Custom Rules → Create Rule**
+2. Nom : `Canada seulement`
+3. Expression (cliquer **"Edit expression"**) :
+```
+   (not ip.geoip.country in {"CA"})
